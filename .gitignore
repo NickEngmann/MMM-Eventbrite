@@ -131,3 +131,17 @@ dist
 
 # Test files with API keys
 test_eventbrite_filter.py
+
+# Auto-added by Marisol pipeline
+MARISOL.md
+__pycache__/
+*.pyc
+.pytest_cache/
+debug_*.py
+*.egg-info/
+*.o
+*.so
+.pio/
+.gradle/
+*.class
+local.properties
