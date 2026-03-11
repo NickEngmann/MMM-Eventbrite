@@ -1,81 +1,115 @@
 # MMM-Eventbrite
 
-The MMM-Eventbrite module displays upcoming events from Eventbrite on your Magic Mirror. This module allows you to specify an organizer and display their public events, keeping you informed about upcoming events without leaving your mirror. Additionally, it provides the flexibility to exclude specific events from being displayed based on their names using regular expressions.
+The MMM-Eventbrite module displays upcoming events from Eventbrite on your Magic Mirror. This module allows you to specify an organizer and display their public events, keeping you updated with the latest happenings.
 
-## Screenshot
+## Features
 
-![MMM-Eventbrite Screenshot](img/preview.jpeg)
+- Displays upcoming Eventbrite events
+- Configurable update interval
+- Event rotation with customizable intervals
+- Filtering by event status and date
+- Clean, responsive design
 
 ## Installation
 
-1. Navigate to your Magic Mirror's modules directory:
-
+1. Navigate to your Magic Mirror's `modules` folder:
 ```sh
 cd ~/MagicMirror/modules
 ```
 
-2. Clone the MMM-Eventbrite repository:
-
+2. Clone this repository:
 ```sh
-git clone https://github.com/yourusername/MMM-Eventbrite.git
+git clone https://github.com/NickEngmann/MMM-Eventbrite.git
 ```
 
-3. Change into the newly cloned module's directory:
-
-```sh
-cd MMM-Eventbrite
-```
-
-4. Install the module's dependencies:
-
+3. Install dependencies:
 ```sh
 npm install
 ```
 
-## Configuration
-
-To use the MMM-Eventbrite module, you need to add it to the `config/config.js` file in your Magic Mirror's directory. Here is an example configuration:
-
-```js
-{
-    module: "MMM-Eventbrite",
-    position: "middle_center",
-    config: {
-        apiKey: "YOUR_EVENTBRITE_API_KEY",
-        organizerId: "YOUR_ORGANIZER_ID",
-        timeZone: "America/New_York", // Optional, defaults to "America/New_York"
-        doNotShow: ["^Public Craft Night"]
+4. Add the module to your `config/config.js` file:
+```javascript
+modules: [
+    {
+        module: 'MMM-Eventbrite',
+        position: 'bottom_right',
+        config: {
+            organizerId: 'YOUR_ORGANIZER_ID',
+            apiKey: 'YOUR_EVENTBRITE_API_KEY',
+            updateInterval: 1800000,
+            rotateInterval: 25000,
+            maxEvents: 5,
+            filterBy: 'upcoming',
+            dateFormat: 'MM/DD/YYYY'
+        }
     }
-}
+]
 ```
 
-### Configuration Options
+## Configuration Options
 
-| Option        | Description                                                                                       |
-|---------------|---------------------------------------------------------------------------------------------------|
-| `apiKey`      | **Required** Your Eventbrite API key.                                                             |
-| `organizerId` | **Required** The Eventbrite organizer ID.                                                         |
-| `timeZone`    | **Optional** The time zone used for displaying event times. Defaults to "America/New_York".       |
-| `doNotShow`   | **Optional** An array of regular expressions for event names that you wish to exclude from being displayed.    |
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| organizerId | String | Required | Your Eventbrite organizer ID |
+| apiKey | String | Required | Your Eventbrite API key |
+| updateInterval | Number | 1800000 | How often to fetch new data (ms) |
+| rotateInterval | Number | 25000 | How often to switch between events (ms) |
+| maxEvents | Number | 5 | Maximum number of events to display |
+| filterBy | String | 'upcoming' | Filter events by status |
+| dateFormat | String | 'MM/DD/YYYY' | Date format for display |
 
-## Dependencies
+## Usage
 
-* An internet connection to fetch events from Eventbrite.
-* The `npm` packages installed via `npm install` within the module directory.
+Once installed and configured, the module will:
+- Fetch events from your Eventbrite organizer account
+- Display event titles, dates, and times
+- Rotate through events at the specified interval
+- Update new events at the configured interval
 
-## Notes
+## Running Tests
 
-- Make sure to replace `"YOUR_EVENTBRITE_API_KEY"` and `"YOUR_ORGANIZER_ID"` with your actual Eventbrite API key and organizer ID.
-- The `timeZone` option allows you to customize the time zone for event times. It is optional and will default to "America/New_York" if not specified.
-- The `doNotShow` field allows you to specify patterns for event names that should not be displayed. For example, `["^Public Craft Night"]` excludes events starting with "Public Craft Night".
-- Regular expressions in the `doNotShow` array must be properly escaped if they contain characters that have special meanings in regex syntax.
-
-## Updating
-
-To update the module to the latest version, pull the changes from this repository and reinstall the dependencies:
-
+1. Install development dependencies:
 ```sh
-cd ~/MagicMirror/modules/MMM-Eventbrite
-git pull
-npm install
+npm install --save-dev jest
 ```
+
+2. Run the test suite:
+```sh
+npm test
+```
+
+3. View test coverage:
+```sh
+npm test -- --coverage
+```
+
+## Development
+
+### Project Structure
+
+- `MMM-Eventbrite.js` - Main module implementation
+- `node_helper.js` - Node.js backend for API calls
+- `MMM-Eventbrite.css` - Module styling
+- `test/` - Test files and setup
+- `jest.config.js` - Jest configuration
+
+### Testing
+
+The test suite includes:
+- Unit tests for event filtering logic
+- DOM creation tests
+- Integration tests for the module lifecycle
+- Mock DOM elements for Node.js environment
+
+### Dependencies
+
+- `axios` - HTTP client for API calls
+- `jest` - Testing framework
+
+## License
+
+ISC
+
+## Author
+
+NickEngmann

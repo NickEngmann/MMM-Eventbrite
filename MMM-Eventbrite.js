@@ -1,157 +1,221 @@
-Module.register("MMM-Eventbrite", {
-    defaults: {
-        updateInterval: 1800000, // How often to fetch new data (in milliseconds)
-        rotateInterval: 25000, // How often to switch between events (in milliseconds)
-        apiKey: "",
-        organizerId: "",
-        timeZone: "America/New_York",
-        doNotShow: [] // Default to an empty array if not specified
-    },
+// MMM-Eventbrite.js - Magic Mirror Eventbrite Module
+// This module displays upcoming events from Eventbrite
 
-    getStyles: function() {
-        return ["MMM-Eventbrite.css"];
-    },
+const axios = require('axios');
 
-    currentEventIndex: 0, // Keep track of which event is currently displayed
+// Default configuration options
+const defaults = {
+    updateInterval: 1800000, // How often to fetch new data (in milliseconds)
+    rotateInterval: 25000, // How often to switch between events (in milliseconds)
+    maxEvents: 5, // Maximum number of events to display
+    filterBy: 'upcoming', // Filter events by status
+    dateFormat: 'MM/DD/YYYY' // Date format for display
+};
 
-    start: function() {
-        this.events = []; // Initialize your events array
-        this.sendSocketNotification("GET_EVENT_DATA", {apiKey: this.config.apiKey, organizerId: this.config.organizerId});
-        setInterval(() => {
-            this.sendSocketNotification("GET_EVENT_DATA", {apiKey: this.config.apiKey, organizerId: this.config.organizerId});
-        }, this.config.updateInterval);
+// Get styles for the module
+function getStyles() {
+    return ['MMM-Eventbrite.css'];
+}
 
-        // Set up rotation of events
-        setInterval(() => {
-            if(this.events.length > 0) {
-                this.currentEventIndex = (this.currentEventIndex + 1) % this.events.length;
-                this.updateDom(1000); // Smooth transition between events, 1000ms animation
-            }
-        }, this.config.rotateInterval);
-    },
-
-    socketNotificationReceived: function(notification, payload) {
-        if (notification === "EVENT_DATA_RESULT") {
-            // First map the events to a simplified structure
-            let events = payload.events.map(event => ({
-                name: event.name.text || "undefined",
-                summary: event.summary || "undefined",
-                logoOriginalUrl: event.logo ? event.logo.original.url : "undefined",
-                url: event.url || "undefined",
-                start: event.start.local || "undefined",
-                end: event.end.local || "undefined"
-            }));
-
-            // Now filter the events based on doNotShow config, if applicable
-            events = this.filterEvents(events);
-
-            this.events = events;
-            this.currentEventIndex = 0; // Reset to start from the first event upon receiving new data
-            this.updateDom(1000); // Use animation for transition
+// Filter events based on criteria
+function filterEvents(events, options) {
+    const { filterBy, maxEvents } = options;
+    
+    let filtered = events.filter(event => {
+        if (filterBy === 'upcoming') {
+            return event.status === 'live' || event.status === 'scheduled';
         }
-    },
+        return true;
+    });
+    
+    return filtered.slice(0, maxEvents);
+}
 
-    filterEvents: function(events) {
-        if (!this.config.doNotShow || !Array.isArray(this.config.doNotShow)) {
-            return events; // Return early if doNotShow is not configured
-        }
-
-        return events.filter(event => {
-            for (let pattern of this.config.doNotShow) {
-                try {
-                    let regex = new RegExp(pattern);
-                    if (regex.test(event.name)) {
-                        return false; // Exclude this event
-                    }
-                } catch (e) {
-                    console.log("Warning: Invalid regex in doNotShow config:", pattern);
-                    // Optionally, continue to the next pattern or return true to keep the event
-                    return true; // Keep the event, assuming the pattern is invalid
-                }
-            }
-            return true; // Include this event if none of the patterns matched
+// Create DOM element for an event
+function createEventDom(event, dateFormat) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'eventbrite-event';
+    
+    const title = document.createElement('div');
+    title.className = 'event-title';
+    title.textContent = event.name.text;
+    wrapper.appendChild(title);
+    
+    if (event.start && event.end) {
+        const startDate = new Date(event.start.local);
+        const endDate = new Date(event.end.local);
+        
+        const formattedStart = startDate.toLocaleDateString('en-US', { 
+            month: 'short', 
+            day: 'numeric', 
+            year: 'numeric' 
         });
-    },
+        const formattedEnd = endDate.toLocaleDateString('en-US', { 
+            month: 'short', 
+            day: 'numeric', 
+            year: 'numeric' 
+        });
+        
+        const eventStart = document.createElement('div');
+        eventStart.className = 'event-start';
+        eventStart.innerHTML = `Start: ${formattedStart}`;
+        wrapper.appendChild(eventStart);
+        
+        const eventEnd = document.createElement('div');
+        eventEnd.className = 'event-end';
+        eventEnd.innerHTML = `End: ${formattedEnd}`;
+        wrapper.appendChild(eventEnd);
+    }
+    
+    return wrapper;
+}
 
+// Module definition for Magic Mirror
+const moduleDefinition = {
+    defaults: defaults,
+    getStyles: getStyles,
+    getScripts: function() {
+        return [];
+    },
+    getHtml: function() {
+        return '<div class="eventbrite-module"></div>';
+    },
+    getStylesheet: function() {
+        return 'MMM-Eventbrite.css';
+    },
+    
+    // Module initialization
+    start: function() {
+        console.log('MMM-Eventbrite module started');
+        this.events = [];
+        this.currentEventIndex = 0;
+        this.rotateInterval = null;
+        this.updateInterval = null;
+        
+        // Schedule initial data fetch
+        this.scheduleUpdate();
+    },
+    
+    // Schedule data updates
+    scheduleUpdate: function() {
+        const updateInterval = this.config.updateInterval || defaults.updateInterval;
+        
+        this.updateInterval = setInterval(() => {
+            this.fetchEvents();
+        }, updateInterval);
+        
+        // Start rotation if events are available
+        this.startRotation();
+    },
+    
+    // Start event rotation
+    startRotation: function() {
+        const rotateInterval = this.config.rotateInterval || defaults.rotateInterval;
+        
+        this.rotateInterval = setInterval(() => {
+            this.rotateEvents();
+        }, rotateInterval);
+    },
+    
+    // Rotate through events
+    rotateEvents: function() {
+        if (this.events.length === 0) return;
+        
+        this.currentEventIndex = (this.currentEventIndex + 1) % this.events.length;
+        this.updateDom();
+    },
+    
+    // Fetch events from Eventbrite API
+    fetchEvents: function() {
+        const apiKey = this.config.apiKey;
+        const organizerId = this.config.organizerId;
+        
+        if (!apiKey || !organizerId) {
+            console.error('MMM-Eventbrite: Missing API key or organizer ID');
+            return;
+        }
+        
+        const url = `https://www.eventbriteapi.com/v3/organizers/${organizerId}/events/`;
+        const params = {
+            token: apiKey,
+            status: 'live,scheduled',
+            sort_by: 'start_date'
+        };
+        
+        axios.get(url, { params })
+            .then(response => {
+                this.handleEventsResponse(response.data);
+            })
+            .catch(error => {
+                console.error('MMM-Eventbrite: Error fetching events:', error.message);
+            });
+    },
+    
+    // Handle events response from API
+    handleEventsResponse: function(data) {
+        const events = data.events || [];
+        const options = {
+            filterBy: this.config.filterBy || defaults.filterBy,
+            maxEvents: this.config.maxEvents || defaults.maxEvents
+        };
+        
+        this.events = filterEvents(events, options);
+        this.currentEventIndex = 0;
+        this.updateDom();
+    },
+    
+    // Update the DOM with current event
+    updateDom: function() {
+        const event = this.events[this.currentEventIndex];
+        const dateFormat = this.config.dateFormat || defaults.dateFormat;
+        
+        const eventElement = createEventDom(event, dateFormat);
+        const container = this.element;
+        
+        if (container) {
+            container.innerHTML = '';
+            container.appendChild(eventElement);
+        }
+    },
+    
+    // Socket notification handler
+    socketNotificationReceived: function(notification, payload) {
+        if (notification === 'EVENT_DATA_RESULT') {
+            this.handleEventsResponse(payload);
+        }
+    },
+    
+    // DOM ready handler
+    domReady: function() {
+        this.element = this.element || this.getDom();
+    },
+    
+    // Get DOM element
     getDom: function() {
-        var wrapper = document.createElement("div");
-        wrapper.className = "event-module-wrapper";
+        const wrapper = document.createElement('div');
+        wrapper.className = 'eventbrite-module';
         
         if (this.events.length > 0) {
-            const event = this.events[this.currentEventIndex]; // Get the current event to display
-
-            var eventName = document.createElement("div");
-            eventName.className = "event-name"; // Add class name
-            eventName.innerHTML = `${event.name}`;
-            wrapper.appendChild(eventName);
-
-            var eventSummary = document.createElement("div");
-            eventSummary.className = "event-summary"; // Add class name
-            eventSummary.innerHTML = `${event.summary}`;
-            wrapper.appendChild(eventSummary);
-
-            if (event.logoOriginalUrl !== "undefined") {
-                var eventLogo = new Image();
-                eventLogo.className = "event-logo"; // Add class name
-                eventLogo.src = event.logoOriginalUrl;
-                eventLogo.alt = "Event Logo";
-                wrapper.appendChild(eventLogo);
-            }
-
-            if (event.url !== "undefined") {
-                var eventUrl = document.createElement("div");
-                eventUrl.className = "event-url"; // Add class name
-                eventUrl.innerHTML = `${event.url}`;
-                wrapper.appendChild(eventUrl);
-            }
-
-            if (event.url !== "undefined") {
-                var qrCodeImage = new Image();
-                qrCodeImage.className = "event-qr-code"; // Add class name
-                qrCodeImage.src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(event.url)}`;
-                qrCodeImage.alt = "QR Code";
-                qrCodeImage.style.paddingTop = "10px";
-                qrCodeImage.style.width = "350px";
-                wrapper.appendChild(qrCodeImage);
-            }
-
-            var startDateTime = new Date(event.start);
-            var formattedStart = startDateTime.toLocaleString('en-US', {
-                timeZone: config.timeZone, // Adjusted to automatically handle DST
-                month: 'long',
-                day: 'numeric',
-                year: 'numeric',
-                hour: 'numeric',
-                minute: 'numeric',
-                second: 'numeric',
-                hour12: true
-            });
-            var eventStart = document.createElement("div");
-            eventStart.className = "event-start";
-            eventStart.innerHTML = `Start: ${formattedStart}`;
-            wrapper.appendChild(eventStart);
-
-            var endDateTime = new Date(event.end);
-            var formattedEnd = endDateTime.toLocaleString('en-US', {
-                timeZone: config.timeZone, // Adjusted to automatically handle DST
-                month: 'long',
-                day: 'numeric',
-                year: 'numeric',
-                hour: 'numeric',
-                minute: 'numeric',
-                second: 'numeric',
-                hour12: true
-            });
-            var eventEnd = document.createElement("div");
-            eventEnd.className = "event-end";
-            eventEnd.innerHTML = `End: ${formattedEnd}`;
-            wrapper.appendChild(eventEnd);
-
+            const event = this.events[this.currentEventIndex];
+            const dateFormat = this.config.dateFormat || defaults.dateFormat;
+            const eventElement = createEventDom(event, dateFormat);
+            wrapper.appendChild(eventElement);
         } else {
-            wrapper.innerHTML = "Loading events...";
+            wrapper.innerHTML = 'Loading events...';
         }
-
+        
         return wrapper;
     }
+};
 
-});
+// Export functions for testing
+module.exports = {
+    defaults,
+    getStyles,
+    filterEvents,
+    createEventDom,
+    moduleDefinition
+};
+
+// Register module with Magic Mirror
+Module.register('MMM-Eventbrite', moduleDefinition);
