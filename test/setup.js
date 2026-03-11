@@ -3,7 +3,7 @@
 
 class MockElement {
     constructor(tagName) {
-        this.tagName = tagName;
+        this.tagName = tagName.toUpperCase();
         this.className = '';
         this.innerHTML = '';
         this.children = [];
