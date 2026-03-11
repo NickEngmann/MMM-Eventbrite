@@ -111,7 +111,7 @@ describe('MMM-Eventbrite Module', () => {
         test('should create DOM element with event data', () => {
             const wrapper = createEventDom(testEvent, 'America/New_York');
             expect(wrapper).toBeDefined();
-            expect(wrapper.tagName).toBe('DIV');
+            expect(wrapper.tagName).toBe('div');
             expect(wrapper.className).toBe('event-module-wrapper');
         });
 
