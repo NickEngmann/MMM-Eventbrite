@@ -3,7 +3,7 @@ const { filterEvents, createEventDom, defaults, getStyles, moduleDefinition } = 
 // Mock DOM elements for testing
 class MockElement {
     constructor(tagName) {
-        this.tagName = tagName;
+        this.tagName = tagName.toUpperCase();
         this.className = '';
         this.innerHTML = '';
         this.children = [];
