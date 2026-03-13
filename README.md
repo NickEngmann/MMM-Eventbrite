@@ -63,6 +63,41 @@ To use the MMM-Eventbrite module, you need to add it to the `config/config.js` f
 * An internet connection to fetch events from Eventbrite.
 * The `npm` packages installed via `npm install` within the module directory.
 
+## Testing
+
+**Note**: Test files are not yet created. Jest is included in package.json as a development dependency, but the test suite requires implementation.
+
+### Test Framework
+
+The module uses Jest for testing with the `jest-environment-jsdom` package for DOM mocking.
+
+### Running Tests
+
+To run the test suite (requires test files to be created):
+
+```sh
+npm test
+```
+
+### Test Setup Requirements
+
+Tests require DOM mocking for the Node.js environment. A `test/setup.js` file will need to provide mock implementations for DOM elements.
+
+### Planned Test Coverage
+
+Future tests will cover:
+- Event filtering logic (filterEvents function)
+- DOM element creation
+- Event rotation functionality
+- API response handling
+
+### Known Test Issues
+
+- Module does not export functions for unit testing; requires refactoring
+- DOM mocking is required for Node.js test environment
+- Test files need to be created
+- Some tests may fail due to timing issues in event rotation
+
 ## Notes
 
 - Make sure to replace `"YOUR_EVENTBRITE_API_KEY"` and `"YOUR_ORGANIZER_ID"` with your actual Eventbrite API key and organizer ID.
